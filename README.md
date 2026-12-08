@@ -20,9 +20,28 @@ npm install
 npm run dev
 ```
 
-## 3. Contract the Java teammate must match
+## 3. core-service (port 8080, Java)
+Pure Java HTTP service (JDK 17+) with PBKDF2 password hashing, HMAC-SHA256 JWT auth, JSON persistence (`core-service/data/db.json`), and seeded sample listings.
+```bash
+cd core-service
+cp .env.example .env
+mkdir -p out
+javac -d out src/main/java/com/campusexchange/*.java
+java -cp out com.campusexchange.Main
+```
+- `GET /health` -> `{"status": "ok", "service": "core-service"}`
 - `POST /api/auth/register`, `POST /api/auth/login` -> `{ "token": "...", "user": {...} }`
-- `GET /api/listings?department=&semester=&category=` -> array of listings
+- `GET /api/users/me`, `PATCH /api/users/me` (Bearer JWT) -> view and update profile (`name`, `department`, `semester`, `phone`, `bio`, `avatarUrl`)
+- `GET /api/users/{id}` -> public seller profile + their listings
+- `GET /api/listings?department=&semester=&category=&sellerId=` -> array of listings
 - `POST /api/listings` (Bearer JWT): `title, description, price, listingType, category, semester, department, imageUrls[]`
-- Each listing in the response must also include `sellerName`, `sellerPhone` (digits, with country code) and `status` ("AVAILABLE" by default), needed for the WhatsApp link
-- Enable CORS for `http://localhost:5173`
+- `PATCH /api/listings/{id}` (Bearer JWT, owner only): `{ "status": "AVAILABLE" | "SOLD" }`
+- `DELETE /api/listings/{id}` (Bearer JWT, owner only)
+
+Demo accounts (seeded on first run): `aarav@college.edu`, `diya@college.edu`, `rohan@college.edu`, and `ananya@college.edu` (password: `campus1234`).
+
+## 4. Quick Start (Windows)
+Run all three services together from the repository root:
+```powershell
+.\start-all.ps1
+```

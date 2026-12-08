@@ -2,27 +2,42 @@
 import ctypes
 import os
 import platform
+import uuid
 from pathlib import Path
 
 import cloudinary
 import cloudinary.uploader
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent
+UPLOAD_DIR = BASE_DIR / "uploads"
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 
-cloudinary.config(
-    cloud_name=os.getenv("CLOUDINARY_CLOUD_NAME"),
-    api_key=os.getenv("CLOUDINARY_API_KEY"),
-    api_secret=os.getenv("CLOUDINARY_API_SECRET"),
-    secure=True,
+_CLOUD_NAME = os.getenv("CLOUDINARY_CLOUD_NAME", "").strip()
+_CLOUD_KEY = os.getenv("CLOUDINARY_API_KEY", "").strip()
+_CLOUD_SECRET = os.getenv("CLOUDINARY_API_SECRET", "").strip()
+CLOUDINARY_CONFIGURED = (
+    bool(_CLOUD_NAME and _CLOUD_KEY and _CLOUD_SECRET)
+    and not _CLOUD_NAME.startswith("your_")
+    and not _CLOUD_KEY.startswith("your_")
+    and not _CLOUD_SECRET.startswith("your_")
 )
+
+if CLOUDINARY_CONFIGURED:
+    cloudinary.config(
+        cloud_name=_CLOUD_NAME,
+        api_key=_CLOUD_KEY,
+        api_secret=_CLOUD_SECRET,
+        secure=True,
+    )
 
 app = FastAPI(title="Campus Exchange Engine Service")
 app.add_middleware(
@@ -31,6 +46,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.mount("/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
 
 # ---------- C shared library bridge ----------
 def _load_engine():
@@ -112,16 +128,26 @@ def detect_image_type(head: bytes) -> str | None:
 # ---------- Routes ----------
 @app.get("/health")
 def health():
-    return {"status": "ok", "native_engine": _engine is not None}
+    return {
+        "status": "ok",
+        "native_engine": _engine is not None,
+        "media_storage": "cloudinary" if CLOUDINARY_CONFIGURED else "local",
+    }
 
 
 @app.post("/api/media/upload", response_model=UploadResponse)
-async def upload_image(file: UploadFile = File(...)):
+async def upload_image(request: Request, file: UploadFile = File(...)):
     data = await file.read(MAX_UPLOAD_BYTES + 1)
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(413, "Image is larger than 5 MB.")
-    if detect_image_type(data[:16]) is None:
+    img_ext = detect_image_type(data[:16])
+    if img_ext is None:
         raise HTTPException(415, "File is not a valid JPEG, PNG or WebP image.")
+    if not CLOUDINARY_CONFIGURED:
+        filename = f"{uuid.uuid4().hex}.{img_ext}"
+        (UPLOAD_DIR / filename).write_bytes(data)
+        base_url = str(request.base_url).rstrip("/")
+        return UploadResponse(secure_url=f"{base_url}/uploads/{filename}", public_id=filename)
     try:
         result = await run_in_threadpool(
             cloudinary.uploader.upload, data, folder="campus-exchange", resource_type="image"

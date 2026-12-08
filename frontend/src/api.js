@@ -26,22 +26,32 @@ async function request(base, path, { method = "GET", body, form, auth = false } 
   return res.status === 204 ? null : res.json();
 }
 
-// ---- Java core (Spring Boot) ----
-// Assumed contract: both auth endpoints return { token, user }.
+// ---- Java core (http://localhost:8080) ----
 export const register = (payload) => request(CORE, "/api/auth/register", { method: "POST", body: payload });
 export const login = (payload) => request(CORE, "/api/auth/login", { method: "POST", body: payload });
 
-export function getListings({ department, semester, category } = {}) {
+export const getMyProfile = () => request(CORE, "/api/users/me", { auth: true });
+export const updateMyProfile = (payload) => request(CORE, "/api/users/me", { method: "PATCH", body: payload, auth: true });
+export const getSellerProfile = (sellerId) => request(CORE, `/api/users/${sellerId}`);
+
+export function getListings({ department, semester, category, sellerId } = {}) {
   const params = new URLSearchParams();
   if (department) params.set("department", department);
   if (semester) params.set("semester", semester);
   if (category) params.set("category", category);
+  if (sellerId) params.set("sellerId", sellerId);
   const qs = params.toString();
   return request(CORE, `/api/listings${qs ? `?${qs}` : ""}`);
 }
 
 export const createListing = (payload) =>
   request(CORE, "/api/listings", { method: "POST", body: payload, auth: true });
+
+export const updateListingStatus = (id, status) =>
+  request(CORE, `/api/listings/${id}`, { method: "PATCH", body: { status }, auth: true });
+
+export const deleteListing = (id) =>
+  request(CORE, `/api/listings/${id}`, { method: "DELETE", auth: true });
 
 // ---- Python engine (FastAPI) ----
 export async function uploadImages(files) {

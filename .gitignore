@@ -22,10 +22,16 @@ engine-service/lib/*.dylib
 engine-service/lib/*.lib
 engine-service/lib/*.exp
 engine-service/lib/*.pdb
+engine-service/uploads/
 *.o
 *.obj
 *.exe
 *.out
+
+# Java (core-service)
+core-service/out/
+core-service/data/
+*.class
 
 # Node / Vite / React (frontend)
 node_modules/

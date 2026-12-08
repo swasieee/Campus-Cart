@@ -31,8 +31,15 @@ export default function AuthForm({ onAuth }) {
   }
 
   return (
-    <form onSubmit={submit} className="mx-auto mt-10 max-w-md space-y-4 rounded-lg border border-rule bg-white p-6">
-      <h2 className="font-display text-2xl font-bold">{mode === "login" ? "Log in" : "Create your account"}</h2>
+    <form onSubmit={submit} className="mx-auto mt-10 max-w-md space-y-4 rounded-2xl border border-rule bg-white p-6 shadow-sm sm:p-7">
+      <div>
+        <span className="inline-block rounded-full bg-mark px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-ink">
+          @college.edu only
+        </span>
+        <h2 className="mt-2 font-display text-2xl font-extrabold text-ink">
+          {mode === "login" ? "Log in" : "Create your account"}
+        </h2>
+      </div>
 
       {mode === "register" && (
         <>
@@ -45,8 +52,14 @@ export default function AuthForm({ onAuth }) {
               {SEMESTERS.map((s) => <option key={s} value={s}>Semester {s}</option>)}
             </select>
           </div>
-          <input className="field" placeholder="WhatsApp number with country code, e.g. 919876543210"
-                 value={form.phone} onChange={set("phone")} required inputMode="numeric" />
+          <input
+            className="field"
+            placeholder="WhatsApp number with country code, e.g. 919876543210"
+            value={form.phone}
+            onChange={set("phone")}
+            required
+            inputMode="numeric"
+          />
         </>
       )}
 
@@ -59,9 +72,16 @@ export default function AuthForm({ onAuth }) {
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       <button className="btn w-full" disabled={busy}>{busy ? "Please wait…" : mode === "login" ? "Log in" : "Sign up"}</button>
 
-      <button type="button" className="text-sm text-slate2 underline" onClick={() => setMode(mode === "login" ? "register" : "login")}>
+      <button type="button" className="text-sm font-medium text-slate2 underline hover:text-ink" onClick={() => setMode(mode === "login" ? "register" : "login")}>
         {mode === "login" ? "New here? Create an account" : "Already registered? Log in"}
       </button>
+
+      {mode === "login" && (
+        <p className="rounded-lg bg-chalk px-3 py-2 text-xs text-slate2">
+          Demo accounts: <span className="font-semibold text-ink">aarav@college.edu</span> or{" "}
+          <span className="font-semibold text-ink">diya@college.edu</span> (password: <span className="font-semibold text-ink">campus1234</span>)
+        </p>
+      )}
     </form>
   );
 }

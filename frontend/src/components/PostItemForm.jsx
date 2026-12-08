@@ -1,22 +1,40 @@
-import { useState } from "react";
-import { ImagePlus } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ImagePlus, X } from "lucide-react";
 import { createListing, uploadImages } from "../api.js";
 import { CATEGORIES, DEPARTMENTS, LISTING_TYPES, SEMESTERS } from "../lib/constants.js";
 
 const MAX_PHOTOS = 4;
 
-export default function PostItemForm({ onPosted }) {
+export default function PostItemForm({ user, onPosted }) {
   const [form, setForm] = useState({
-    title: "", description: "", price: "", listingType: "SELL",
-    category: "Books", department: "CSE", semester: 3,
+    title: "",
+    description: "",
+    price: "",
+    listingType: "SELL",
+    category: "Books",
+    department: user?.department ?? "CSE",
+    semester: user?.semester ?? 3,
   });
   const [files, setFiles] = useState([]);
+  const [previews, setPreviews] = useState([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
+  useEffect(() => {
+    const urls = files.map((f) => URL.createObjectURL(f));
+    setPreviews(urls);
+    return () => urls.forEach((u) => URL.revokeObjectURL(u));
+  }, [files]);
+
   function pickFiles(e) {
-    setFiles([...e.target.files].slice(0, MAX_PHOTOS));
+    const picked = [...e.target.files];
+    setFiles((prev) => [...prev, ...picked].slice(0, MAX_PHOTOS));
+    e.target.value = "";
+  }
+
+  function removeFile(idx) {
+    setFiles((prev) => prev.filter((_, i) => i !== idx));
   }
 
   async function submit(e) {
@@ -40,8 +58,14 @@ export default function PostItemForm({ onPosted }) {
   }
 
   return (
-    <form onSubmit={submit} className="mx-auto mt-8 max-w-xl space-y-4 rounded-lg border border-rule bg-white p-6">
-      <h2 className="font-display text-2xl font-bold">Post an item</h2>
+    <form onSubmit={submit} className="mx-auto mt-8 max-w-xl space-y-4 rounded-2xl border border-rule bg-white p-6 shadow-sm sm:p-7">
+      <div>
+        <span className="inline-block rounded-full bg-mark px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-ink">
+          New Listing
+        </span>
+        <h2 className="mt-2 font-display text-2xl font-extrabold text-ink">Post an item</h2>
+      </div>
+
       <input className="field" placeholder="Title, e.g. Morris Mano Digital Design (5th ed.)" value={form.title} onChange={set("title")} required maxLength={120} />
       <textarea className="field min-h-24" placeholder="Condition, edition, anything a buyer should know" value={form.description} onChange={set("description")} required />
 
@@ -64,13 +88,23 @@ export default function PostItemForm({ onPosted }) {
       </div>
 
       <label className="btn-ghost cursor-pointer">
-        <ImagePlus size={16} /> {files.length ? `${files.length} photo(s) selected` : `Add up to ${MAX_PHOTOS} photos`}
-        <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={pickFiles} />
+        <ImagePlus size={16} /> {files.length ? `${files.length} / ${MAX_PHOTOS} photo(s) selected` : `Add up to ${MAX_PHOTOS} photos`}
+        <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={pickFiles} disabled={files.length >= MAX_PHOTOS} />
       </label>
-      {files.length > 0 && (
-        <div className="flex gap-2">
-          {files.map((f) => (
-            <img key={f.name} src={URL.createObjectURL(f)} alt="" className="h-16 w-16 rounded object-cover" />
+      {previews.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {previews.map((src, i) => (
+            <div key={src} className="relative">
+              <img src={src} alt={`Selected photo ${i + 1}`} className="h-16 w-16 rounded-lg border border-rule object-cover" />
+              <button
+                type="button"
+                aria-label={`Remove photo ${i + 1}`}
+                onClick={() => removeFile(i)}
+                className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-ink text-white hover:bg-red-700"
+              >
+                <X size={12} />
+              </button>
+            </div>
           ))}
         </div>
       )}
