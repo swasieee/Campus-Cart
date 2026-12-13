@@ -1,5 +1,7 @@
-const CORE = import.meta.env.VITE_CORE_API_URL ?? "http://localhost:8080";
-const ENGINE = import.meta.env.VITE_ENGINE_API_URL ?? "http://localhost:8000";
+const isLocalHost =
+  typeof window !== "undefined" && ["localhost", "127.0.0.1"].includes(window.location.hostname);
+const CORE = (import.meta.env.VITE_CORE_API_URL ?? (isLocalHost ? "http://localhost:8080" : "")).replace(/\/$/, "");
+const ENGINE = (import.meta.env.VITE_ENGINE_API_URL ?? (isLocalHost ? "http://localhost:8000" : "")).replace(/\/$/, "");
 
 export const getToken = () => localStorage.getItem("token");
 

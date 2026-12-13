@@ -1,6 +1,7 @@
 # Environment variables
 .env
 .env.*
+.env.local
 !.env.example
 
 # Python (engine-service)
@@ -53,3 +54,7 @@ desktop.ini
 *.swp
 *.swo
 *~
+
+# Vercel & local dev DB
+.vercel
+.local-db.json

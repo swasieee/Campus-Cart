@@ -1,0 +1,8 @@
+{
+  "name": "campus-exchange-workspace",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "cd frontend && npm install && npm run build"
+  }
+}
