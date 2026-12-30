@@ -1,6 +1,5 @@
 -- Optional free cloud database & image storage setup on Supabase (https://supabase.com)
--- Run this in Supabase SQL Editor, then add SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY,
--- COLLEGE_NAME, COLLEGE_ID, PRIVATE_INVITE_CODE, and AUTH_SECRET in env vars.
+-- Run this in Supabase SQL Editor, then add SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in Vercel env vars.
 
 create table if not exists campus_users (
   id bigint generated always as identity primary key,
@@ -10,23 +9,7 @@ create table if not exists campus_users (
   department text not null default 'CSE',
   semester int not null default 3,
   phone text not null default '',
-  role text not null default 'MEMBER',
-  verified boolean not null default true,
-  college_id text not null default 'campus-circle',
   created_at timestamptz not null default now()
-);
-
-alter table campus_users add column if not exists role text not null default 'MEMBER';
-alter table campus_users add column if not exists verified boolean not null default true;
-alter table campus_users add column if not exists college_id text not null default 'campus-circle';
-
-create table if not exists campus_settings (
-  id int primary key check (id = 1),
-  college_name text not null default 'Campus Circle',
-  invite_code text not null default 'CAMPUS-2026',
-  allowed_domains jsonb not null default '[]'::jsonb,
-  private_mode boolean not null default true,
-  updated_at timestamptz not null default now()
 );
 
 create table if not exists campus_listings (
@@ -44,14 +27,9 @@ create table if not exists campus_listings (
   seller_name text not null,
   seller_email text not null,
   seller_phone text not null default '',
-  college_id text not null default 'campus-circle',
-  college_name text not null default 'Campus Circle',
   status text not null default 'AVAILABLE',
   created_at timestamptz not null default now()
 );
-
-alter table campus_listings add column if not exists college_id text not null default 'campus-circle';
-alter table campus_listings add column if not exists college_name text not null default 'Campus Circle';
 
 create table if not exists campus_messages (
   id bigint generated always as identity primary key,

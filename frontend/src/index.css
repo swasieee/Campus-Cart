@@ -6,142 +6,31 @@
   html {
     scroll-behavior: smooth;
     color-scheme: light;
+    background-color: #fafafa;
   }
   html.dark {
     color-scheme: dark;
+    background-color: #09090b;
   }
   body {
-    @apply bg-chalk font-sans text-ink antialiased transition-colors duration-300 dark:bg-obsidian dark:text-zinc-100;
-    overflow-x: hidden;
-  }
-  ::selection {
-    @apply bg-indigo-500/30 text-indigo-950 dark:text-white;
+    @apply bg-chalk font-sans text-ink antialiased transition-colors duration-200 dark:bg-zinc-950 dark:text-zinc-100;
   }
 }
 
-/* Custom sleek scrollbars */
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-::-webkit-scrollbar-track {
-  @apply bg-transparent;
-}
-::-webkit-scrollbar-thumb {
-  @apply rounded-full bg-slate-300/70 dark:bg-white/10;
-}
-::-webkit-scrollbar-thumb:hover {
-  @apply bg-slate-400/80 dark:bg-white/20;
-}
-
-/* Subtle engineering grid background */
-.bg-grid {
-  background-image: linear-gradient(to right, rgba(99, 102, 241, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(99, 102, 241, 0.05) 1px, transparent 1px);
-  background-size: 48px 48px;
-}
-.dark .bg-grid {
-  background-image: linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
-  background-size: 48px 48px;
-}
-
-/* Glassmorphic surfaces */
-.glass-panel {
-  @apply rounded-2xl border border-rule/80 bg-white/85 shadow-sm backdrop-blur-xl dark:border-white/[0.08] dark:bg-[#0C0F17]/80 dark:shadow-panel-dark;
-}
-.glass-card {
-  @apply rounded-2xl border border-rule/80 bg-white/90 shadow-sm backdrop-blur-md dark:border-white/[0.07] dark:bg-[#0F131D]/75 dark:shadow-card-dark;
-}
-
-/* Form elements */
 .label {
-  @apply mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.08em] text-slate2 dark:text-zinc-400;
+  @apply mb-1.5 block text-xs font-medium text-slate2 dark:text-zinc-400;
 }
 .field {
-  @apply w-full rounded-xl border border-rule bg-white/90 px-3.5 py-2.5 text-sm text-ink placeholder:text-slate2/60 outline-none transition-all duration-200 focus:border-indigo-500/60 focus:ring-4 focus:ring-indigo-500/10 dark:border-white/[0.09] dark:bg-[#090B12]/90 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-indigo-400/70 dark:focus:bg-[#0B0E17] dark:focus:ring-indigo-500/15;
+  @apply w-full rounded-lg border border-rule bg-white px-3 py-2 text-sm text-ink placeholder:text-slate2/70 outline-none transition duration-150 focus:border-ink focus:ring-2 focus:ring-ink/10 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-zinc-400 dark:focus:ring-zinc-400/20;
 }
 .field option {
-  @apply bg-white text-ink dark:bg-[#0C0F17] dark:text-zinc-100;
+  @apply bg-white text-ink dark:bg-zinc-900 dark:text-zinc-100;
 }
-
-/* Premium buttons */
-.btn-primary {
-  @apply relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-indigo-500 via-violet-500 to-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-[0_10px_28px_-10px_rgba(99,102,241,0.65)] transition-all duration-200 hover:brightness-110 hover:shadow-[0_14px_32px_-10px_rgba(124,58,237,0.75)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/70 disabled:cursor-not-allowed disabled:opacity-50;
-}
-.btn-primary::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.25) 50%, transparent 75%);
-  transform: translateX(-100%);
-  transition: transform 0.65s cubic-bezier(0.16, 1, 0.3, 1);
-  pointer-events: none;
-}
-.btn-primary:hover::after {
-  transform: translateX(100%);
-}
-
 .btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-xl bg-ink px-4 py-2 text-sm font-medium text-white transition-all duration-200 hover:bg-ink/90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/40 disabled:opacity-50 dark:bg-white dark:text-obsidian dark:hover:bg-zinc-200;
+  @apply inline-flex items-center justify-center gap-2 rounded-lg bg-ink px-4 py-2 text-sm font-medium text-white transition duration-150 hover:bg-ink/90 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/30 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white;
 }
-
 .btn-ghost {
-  @apply inline-flex items-center justify-center gap-2 rounded-xl border border-rule bg-white/80 px-3.5 py-2 text-sm font-medium text-ink transition-all duration-200 hover:border-indigo-300 hover:bg-indigo-50/50 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/30 disabled:opacity-50 dark:border-white/[0.09] dark:bg-white/[0.03] dark:text-zinc-200 dark:hover:border-white/[0.2] dark:hover:bg-white/[0.07];
-}
-
-/* Shimmer skeleton */
-.skeleton {
-  @apply relative overflow-hidden bg-slate-200/70 dark:bg-white/[0.04];
-}
-.skeleton::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(255, 255, 255, 0.08),
-    transparent
-  );
-  animation: shimmer 1.8s infinite;
-}
-
-/* Interactive cursor spotlight on cards */
-.spotlight-card {
-  position: relative;
-}
-.spotlight-card::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1px;
-  background: radial-gradient(
-    360px circle at var(--mx, 50%) var(--my, 50%),
-    rgba(129, 140, 248, 0.55),
-    rgba(56, 189, 248, 0.18) 38%,
-    transparent 65%
-  );
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  opacity: 0;
-  transition: opacity 0.25s ease;
-  pointer-events: none;
-  z-index: 2;
-}
-.spotlight-card:hover::before {
-  opacity: 1;
-}
-
-/* Hide scrollbars on horizontal pill bars */
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
+  @apply inline-flex items-center justify-center gap-2 rounded-lg border border-rule bg-white px-3 py-2 text-sm font-medium text-ink transition duration-150 hover:border-ink/40 hover:bg-neutral-50 active:scale-[0.99] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-zinc-700 dark:hover:bg-zinc-800;
 }
 
 @media (prefers-reduced-motion: reduce) {

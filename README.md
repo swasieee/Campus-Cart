@@ -1,56 +1,34 @@
-# Campus Circle — Dedicated Private College Marketplace
+# Campus Exchange – Python engine + React frontend
 
-A dark-mode-first, invite-only campus marketplace built to run as a **dedicated server for ONE college only** — no other colleges can join, sign in, or place listings on your instance.
-
-## 1. Create your own dedicated college server
-
-Copy `.env.example` to `.env` in the repository root and set your college's identity:
-
-```env
-COLLEGE_NAME=Your College Name
-COLLEGE_ID=your-college-slug         # auto-derived from COLLEGE_NAME if empty
-PRIVATE_INVITE_CODE=YOUR-SECRET-CODE
-ALLOWED_EMAIL_DOMAINS=               # optional, e.g. mycollege.edu.in
-PRIVATE_MODE=true
-AUTH_SECRET=replace-with-a-long-random-secret
-```
-
-Every account, session token, and listing is stamped and verified against your single `COLLEGE_ID`. Even uploaded photos are saved directly inside your own server's `data/uploads/` folder (served at `/api/media/files/<filename>`).
-
-### Option A — One-Click Windows Launcher (College Wi-Fi / Hotspot LAN)
-```powershell
-.\start-private-server.ps1
-```
-Builds the frontend if needed and serves both the website and private API from **one port** (`3000`) to classmates on the same Wi-Fi/hotspot.
-
-### Option B — Manual Dedicated Server Commands
+## 1. engine-service (port 8000)
 ```bash
-npm run build        # build React app into frontend/dist
-npm start            # private PC only (http://localhost:3000)
-npm run start:lan    # college Wi-Fi / hotspot LAN (prints your LAN URL)
+cd engine-service
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env                                  # add Cloudinary keys
+gcc -O3 -shared -fPIC -o lib/libengine.so c_src/engine.c   # Windows: -o lib/engine.dll
+uvicorn main:app --reload --port 8000
 ```
+`http://localhost:8000/health` -> `native_engine: true` means the C library loaded.
+Interactive docs: `http://localhost:8000/docs`
 
-### Option C — Always-On Self-Hosted Server (VPS / Raspberry Pi / Railway / Fly.io)
-A [`Dockerfile`](./Dockerfile) is included with a persistent `/app/data` volume storing `college-db.json` and `uploads/`:
+## 2. frontend (port 5173)
 ```bash
-docker build -t my-college-market .
-docker run -d -p 3000:3000 \
-  -e COLLEGE_NAME="Your College" \
-  -e PRIVATE_INVITE_CODE="SECRET-2026" \
-  -e AUTH_SECRET="long-random-secret" \
-  -v $(pwd)/data:/app/data \
-  my-college-market
+cd frontend
+cp .env.example .env
+npm install
+npm run dev
 ```
 
-## 2. Development mode (hot reload)
-```bash
-npm run dev       # private localhost dev (Vite :5173 + Private Core API :8080)
-npm run dev:lan   # hot-reload dev on college Wi-Fi
-```
+## 3. Contract the Java teammate must match
+- `POST /api/auth/register`, `POST /api/auth/login` -> `{ "token": "...", "user": {...} }`
+- `GET /api/listings?department=&semester=&category=` -> array of listings
+- `POST /api/listings` (Bearer JWT): `title, description, price, listingType, category, semester, department, imageUrls[]`
+- Each listing in the response must also include `sellerName`, `sellerPhone` (digits, with country code) and `status` ("AVAILABLE" by default), needed for the WhatsApp link
+- Enable CORS for `http://localhost:5173`
 
-## 3. Optional Vercel + Supabase cloud deploy
-1. Run `supabase/schema.sql` in Supabase SQL Editor.
-2. Set `COLLEGE_NAME`, `COLLEGE_ID`, `PRIVATE_INVITE_CODE`, `ALLOWED_EMAIL_DOMAINS`, `PRIVATE_MODE=true`, `AUTH_SECRET`, `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY`.
-3. Run `vercel login` then `vercel --prod`.
+## 4. Deploy to Vercel + Free Supabase Storage/DB
+1. Run `npm run dev` from the repository root to start the local core API (`8080`), search engine (`8000`), and Vite frontend (`5173`).
+2. To deploy on Vercel (`https://vercel.com`), run `vercel login` then `vercel --prod` from the repository root (`vercel.json` builds `frontend/dist` and exposes serverless `/api/*` endpoints).
+3. For persistent cloud database + image storage on the free tier, create a project on [Supabase](https://supabase.com), run `supabase/schema.sql` in the SQL Editor, and set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `AUTH_SECRET` in Vercel Environment Variables.
 
-Default demo admin (local seed only): `aarav@gmail.com` / `campus1234` (click **Server Admin** in the header to change the group name, rotate the invite code, share invite links, or remove members).

@@ -52,6 +52,3 @@ desktop.ini
 # Vercel & local dev DB
 .vercel
 .local-db.json
-data/
-
-.vercel
