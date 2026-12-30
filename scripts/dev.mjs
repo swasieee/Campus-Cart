@@ -1,7 +1,9 @@
 /**
- * Unified local dev launcher: starts engine-service (8000), local mock core
- * API (8080, skip with --no-mock when the Java backend is running), and Vite
- * frontend (5173).
+ * Unified local / private-LAN dev launcher: starts engine-service (8000),
+ * private core API (8080, skip with --no-mock when the Java backend is running),
+ * and Vite frontend (5173).
+ *
+ * Pass --lan to share securely on your college Wi-Fi / hotspot network only.
  */
 import { spawn } from "node:child_process";
 import fs from "node:fs";
@@ -11,6 +13,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const isWin = process.platform === "win32";
 const noMock = process.argv.includes("--no-mock");
+const lanMode = process.argv.includes("--lan");
 
 function ensureEnv(dir) {
   const target = path.join(dir, ".env");
@@ -22,6 +25,7 @@ function ensureEnv(dir) {
 
 const engineDir = path.join(ROOT, "engine-service");
 const frontendDir = path.join(ROOT, "frontend");
+ensureEnv(ROOT);
 ensureEnv(engineDir);
 ensureEnv(frontendDir);
 
@@ -56,8 +60,12 @@ function shutdown() {
 process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);
 
-start("engine", uvicornCmd, ["main:app", "--reload", "--port", "8000"], engineDir);
+const engineHost = lanMode ? "0.0.0.0" : "127.0.0.1";
+start("engine", uvicornCmd, ["main:app", "--reload", "--host", engineHost, "--port", "8000"], engineDir);
 if (!noMock) {
-  start("mock-core", process.execPath, [path.join(ROOT, "scripts", "mock-core.mjs")], ROOT);
+  const coreArgs = [path.join(ROOT, "scripts", "mock-core.mjs")];
+  if (lanMode) coreArgs.push("--lan");
+  start("private-core", process.execPath, coreArgs, ROOT);
 }
-start("frontend", "npm", ["run", "dev"], frontendDir);
+const viteArgs = lanMode ? ["run", "dev", "--", "--host"] : ["run", "dev"];
+start("frontend", "npm", viteArgs, frontendDir);

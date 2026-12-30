@@ -39,10 +39,16 @@ if _cloudinary_configured():
         secure=True,
     )
 
-app = FastAPI(title="Campus Exchange Engine Service")
+app = FastAPI(title="Campus Circle Private Engine Service")
+_cors_env = os.getenv("CORS_ORIGINS", "").strip()
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:5173").split(","),
+    allow_origins=[o.strip() for o in _cors_env.split(",") if o.strip()] if _cors_env else [],
+    allow_origin_regex=(
+        None
+        if _cors_env
+        else r"^https?://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+)(:\d+)?$"
+    ),
     allow_methods=["*"],
     allow_headers=["*"],
 )

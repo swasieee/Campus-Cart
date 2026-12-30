@@ -1,12 +1,20 @@
 /**
  * Client-side persistence + image compression + resilient fallback store so
- * listings, images, auth, and negotiation chats work reliably even offline
- * or across serverless cold starts.
+ * private college group features work smoothly even offline.
  */
 const KEYS = {
-  users: "cc_users_v1",
+  users: "cc_users_v2",
   listings: "cc_listings_v1",
   messages: "cc_messages_v1",
+  settings: "cc_settings_v2",
+};
+
+const SEED_SETTINGS = {
+  collegeName: "Campus Circle",
+  inviteCode: "CAMPUS-2026",
+  allowedDomains: [],
+  privateMode: true,
+  updatedAt: new Date().toISOString(),
 };
 
 const SEED_USERS = [
@@ -18,6 +26,9 @@ const SEED_USERS = [
     department: "CSE",
     semester: 5,
     phone: "919876543210",
+    role: "ADMIN",
+    verified: true,
+    createdAt: new Date(Date.now() - 86400000 * 10).toISOString(),
   },
 ];
 
@@ -38,6 +49,7 @@ const SEED_LISTINGS = [
     sellerEmail: "aarav@gmail.com",
     sellerPhone: "919876543210",
     status: "AVAILABLE",
+    createdAt: new Date(Date.now() - 86400000 * 2).toISOString(),
   },
   {
     id: 102,
@@ -55,6 +67,7 @@ const SEED_LISTINGS = [
     sellerEmail: "diya.nair@gmail.com",
     sellerPhone: "919811223344",
     status: "AVAILABLE",
+    createdAt: new Date(Date.now() - 86400000).toISOString(),
   },
   {
     id: 103,
@@ -72,6 +85,7 @@ const SEED_LISTINGS = [
     sellerEmail: "rohan.verma@gmail.com",
     sellerPhone: "919822334455",
     status: "AVAILABLE",
+    createdAt: new Date(Date.now() - 43200000).toISOString(),
   },
   {
     id: 104,
@@ -89,6 +103,7 @@ const SEED_LISTINGS = [
     sellerEmail: "meera.iyer@gmail.com",
     sellerPhone: "919833445566",
     status: "AVAILABLE",
+    createdAt: new Date(Date.now() - 21600000).toISOString(),
   },
 ];
 
@@ -105,7 +120,7 @@ const SEED_MESSAGES = [
   },
 ];
 
-function readList(key, seed) {
+function readValue(key, seed) {
   try {
     const raw = localStorage.getItem(key);
     if (raw) return JSON.parse(raw);
@@ -113,10 +128,10 @@ function readList(key, seed) {
     // ignore corrupted cache
   }
   localStorage.setItem(key, JSON.stringify(seed));
-  return [...seed];
+  return Array.isArray(seed) ? [...seed] : { ...seed };
 }
 
-function writeList(key, data) {
+function writeValue(key, data) {
   try {
     localStorage.setItem(key, JSON.stringify(data));
   } catch {
@@ -146,23 +161,76 @@ export function compressImageToDataUrl(file, maxDim = 960, quality = 0.78) {
   });
 }
 
+export function localGetConfig() {
+  const settings = readValue(KEYS.settings, SEED_SETTINGS);
+  return {
+    collegeName: settings.collegeName,
+    privateMode: settings.privateMode,
+    requiresInviteCode: true,
+    allowedDomains: settings.allowedDomains || [],
+    serverMode: "private-local",
+    storage: "local-browser",
+    listingCount: readValue(KEYS.listings, SEED_LISTINGS).length,
+    memberCount: readValue(KEYS.users, SEED_USERS).length,
+  };
+}
+
+export function localGetGroup() {
+  const settings = readValue(KEYS.settings, SEED_SETTINGS);
+  const members = readValue(KEYS.users, SEED_USERS).map(({ password: _, ...u }) => u);
+  return {
+    settings,
+    serverMode: "private-local",
+    storage: "local-browser",
+    members,
+  };
+}
+
+export function localUpdateGroup(patch) {
+  const current = readValue(KEYS.settings, SEED_SETTINGS);
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const rand = (n) => Array.from({ length: n }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+  const next = {
+    ...current,
+    collegeName: patch.collegeName !== undefined ? String(patch.collegeName).trim() || current.collegeName : current.collegeName,
+    inviteCode: patch.regenerateCode
+      ? `CLG-${rand(4)}-${rand(4)}`
+      : patch.inviteCode !== undefined
+      ? String(patch.inviteCode).trim().toUpperCase().replace(/[^A-Z0-9-]/g, "")
+      : current.inviteCode,
+    allowedDomains:
+      patch.allowedDomains !== undefined
+        ? String(patch.allowedDomains)
+            .split(",")
+            .map((d) => d.trim().toLowerCase().replace(/^@/, ""))
+            .filter(Boolean)
+        : current.allowedDomains,
+    privateMode: typeof patch.privateMode === "boolean" ? patch.privateMode : current.privateMode,
+    updatedAt: new Date().toISOString(),
+  };
+  writeValue(KEYS.settings, next);
+  return localGetGroup();
+}
+
+export function localRemoveMember(memberId) {
+  const users = readValue(KEYS.users, SEED_USERS).filter((u) => Number(u.id) !== Number(memberId));
+  writeValue(KEYS.users, users);
+  return localGetGroup();
+}
+
 export function mergeServerListings(serverItems) {
-  const local = readList(KEYS.listings, SEED_LISTINGS);
-  const byId = new Map(local.map((i) => [i.id, i]));
-  for (const item of serverItems) byId.set(item.id, item);
-  const merged = [...byId.values()].sort((a, b) => Number(b.id) - Number(a.id));
-  writeList(KEYS.listings, merged);
+  const merged = [...serverItems].sort((a, b) => Number(b.id) - Number(a.id));
+  writeValue(KEYS.listings, merged);
   return merged;
 }
 
 export function cacheListing(item) {
-  const local = readList(KEYS.listings, SEED_LISTINGS);
-  const next = [item, ...local.filter((i) => i.id !== item.id)];
-  writeList(KEYS.listings, next);
+  const local = readValue(KEYS.listings, SEED_LISTINGS);
+  writeValue(KEYS.listings, [item, ...local.filter((i) => i.id !== item.id)]);
 }
 
 export function localGetListings({ department, semester, category } = {}) {
-  const items = readList(KEYS.listings, SEED_LISTINGS);
+  const items = readValue(KEYS.listings, SEED_LISTINGS);
   return items.filter((item) => {
     if (department && item.department !== department) return false;
     if (semester && String(item.semester) !== String(semester)) return false;
@@ -172,7 +240,7 @@ export function localGetListings({ department, semester, category } = {}) {
 }
 
 export function localCreateListing(payload, user) {
-  const items = readList(KEYS.listings, SEED_LISTINGS);
+  const items = readValue(KEYS.listings, SEED_LISTINGS);
   const created = {
     id: Date.now(),
     ...payload,
@@ -182,13 +250,41 @@ export function localCreateListing(payload, user) {
     status: "AVAILABLE",
     createdAt: new Date().toISOString(),
   };
-  writeList(KEYS.listings, [created, ...items]);
+  writeValue(KEYS.listings, [created, ...items]);
   return created;
 }
 
+export function localUpdateListingStatus({ id, status }) {
+  const items = readValue(KEYS.listings, SEED_LISTINGS);
+  const next = items.map((i) => (Number(i.id) === Number(id) ? { ...i, status } : i));
+  writeValue(KEYS.listings, next);
+  return next.find((i) => Number(i.id) === Number(id));
+}
+
+export function localDeleteListing(id) {
+  const items = readValue(KEYS.listings, SEED_LISTINGS).filter((i) => Number(i.id) !== Number(id));
+  writeValue(KEYS.listings, items);
+  return { deleted: true, id: Number(id) };
+}
+
 export function localRegister(payload) {
-  const users = readList(KEYS.users, SEED_USERS);
+  const settings = readValue(KEYS.settings, SEED_SETTINGS);
+  const submittedCode = String(payload.inviteCode || "").trim().toUpperCase();
+  if (submittedCode !== String(settings.inviteCode).trim().toUpperCase()) {
+    throw new Error("Invalid college group invite code. Ask your group admin for the code.");
+  }
+
   const email = String(payload.email || "").trim().toLowerCase();
+  const allowedDomains = settings.allowedDomains || [];
+  if (allowedDomains.length > 0) {
+    const domain = email.split("@")[1] || "";
+    const ok = allowedDomains.some((d) => domain === d || domain.endsWith(`.${d}`));
+    if (!ok) {
+      throw new Error(`Only verified college email domains are allowed: ${allowedDomains.map((d) => `@${d}`).join(", ")}`);
+    }
+  }
+
+  const users = readValue(KEYS.users, SEED_USERS);
   if (users.some((u) => u.email === email)) {
     throw new Error("An account with this email already exists. Please log in.");
   }
@@ -200,14 +296,17 @@ export function localRegister(payload) {
     department: payload.department || "CSE",
     semester: Number(payload.semester) || 3,
     phone: String(payload.phone || "").replace(/\D/g, ""),
+    role: users.length === 0 ? "ADMIN" : "MEMBER",
+    verified: true,
+    createdAt: new Date().toISOString(),
   };
-  writeList(KEYS.users, [...users, user]);
+  writeValue(KEYS.users, [...users, user]);
   const { password: _, ...safeUser } = user;
   return { token: `local-${user.id}`, user: safeUser };
 }
 
 export function localLogin(payload) {
-  const users = readList(KEYS.users, SEED_USERS);
+  const users = readValue(KEYS.users, SEED_USERS);
   const email = String(payload.email || "").trim().toLowerCase();
   const found = users.find((u) => u.email === email && u.password === payload.password);
   if (!found) throw new Error("Invalid email or password.");
@@ -216,21 +315,21 @@ export function localLogin(payload) {
 }
 
 export function mergeServerMessages(listingId, serverMsgs) {
-  const all = readList(KEYS.messages, SEED_MESSAGES);
+  const all = readValue(KEYS.messages, SEED_MESSAGES);
   const byId = new Map(all.map((m) => [m.id, m]));
   for (const m of serverMsgs) byId.set(m.id, m);
   const merged = [...byId.values()].sort((a, b) => Number(a.id) - Number(b.id));
-  writeList(KEYS.messages, merged);
+  writeValue(KEYS.messages, merged);
   return merged.filter((m) => Number(m.listingId) === Number(listingId));
 }
 
 export function localGetMessages(listingId) {
-  const all = readList(KEYS.messages, SEED_MESSAGES);
+  const all = readValue(KEYS.messages, SEED_MESSAGES);
   return all.filter((m) => Number(m.listingId) === Number(listingId));
 }
 
 export function localSendMessage({ listingId, text, offerAmount }, user) {
-  const all = readList(KEYS.messages, SEED_MESSAGES);
+  const all = readValue(KEYS.messages, SEED_MESSAGES);
   const msg = {
     id: Date.now(),
     listingId: Number(listingId),
@@ -241,13 +340,13 @@ export function localSendMessage({ listingId, text, offerAmount }, user) {
     offerStatus: offerAmount !== undefined && offerAmount !== null && offerAmount !== "" ? "PENDING" : null,
     createdAt: new Date().toISOString(),
   };
-  writeList(KEYS.messages, [...all, msg]);
+  writeValue(KEYS.messages, [...all, msg]);
   return msg;
 }
 
 export function localUpdateOffer({ messageId, offerStatus }) {
-  const all = readList(KEYS.messages, SEED_MESSAGES);
+  const all = readValue(KEYS.messages, SEED_MESSAGES);
   const next = all.map((m) => (Number(m.id) === Number(messageId) ? { ...m, offerStatus } : m));
-  writeList(KEYS.messages, next);
+  writeValue(KEYS.messages, next);
   return next.find((m) => Number(m.id) === Number(messageId));
 }
