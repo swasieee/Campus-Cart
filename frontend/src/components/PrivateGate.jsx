@@ -6,17 +6,17 @@ const FEATURES = [
   {
     icon: ShieldCheck,
     title: "Strictly Invite-Only",
-    desc: "All listings, chats, and phone numbers are hidden from the public internet.",
+    desc: "All listings, chats, and phone numbers are hidden from outsiders.",
   },
   {
     icon: Users,
-    title: "Verified College Circle",
-    desc: "Members join only with your group invite code or approved college domain.",
+    title: "Single-College Locked",
+    desc: "Dedicated server isolates your college — no other colleges can post here.",
   },
   {
     icon: Zap,
-    title: "Instant Price Negotiation",
-    desc: "Propose offers directly, accept swaps, and coordinate pickup on campus.",
+    title: "Instant Negotiation",
+    desc: "Send offers directly, swap lab kits, and meet on campus.",
   },
 ];
 
@@ -26,8 +26,8 @@ export default function PrivateGate({ config, onAuth, initialInvite }) {
     config?.serverMode === "private-lan"
       ? "Private College Wi-Fi LAN"
       : config?.serverMode === "private-local"
-      ? "Private Local Server"
-      : "Private Cloud Server";
+      ? "Dedicated Local Server"
+      : "Dedicated College Server";
 
   return (
     <section className="mx-auto grid min-h-[calc(100vh-82px)] max-w-6xl items-center gap-12 px-4 py-10 sm:px-6 lg:grid-cols-12 lg:py-14">
@@ -51,7 +51,7 @@ export default function PrivateGate({ config, onAuth, initialInvite }) {
         <motion.div
           initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.52, delay: 0.06, ease: [0.16, 1, 0.3, 1] }}
+          transition={{ duration: 0.55, delay: 0.06, ease: [0.16, 1, 0.3, 1] }}
         >
           <h1 className="font-display text-4xl font-extrabold leading-[1.08] tracking-tight text-ink dark:text-white sm:text-5xl lg:text-[3.5rem]">
             {collegeName}
@@ -60,21 +60,23 @@ export default function PrivateGate({ config, onAuth, initialInvite }) {
             </span>
           </h1>
           <p className="mt-5 max-w-xl text-base leading-relaxed text-slate2 dark:text-zinc-400 sm:text-lg">
-            A closed, members-only campus marketplace to buy, sell, and swap textbooks, handwritten notes,
-            calculators, and lab kits — exclusively inside your college group.
+            Your own isolated campus server to buy, sell, and swap textbooks, notes, calculators, and lab
+            kits — zero other colleges, zero public exposure.
           </p>
         </motion.div>
 
-        {/* Feature highlights */}
+        {/* Feature highlights with scroll reveal + hover float */}
         <div className="grid gap-3.5 sm:grid-cols-3">
           {FEATURES.map((item, idx) => {
             const Icon = item.icon;
             return (
               <motion.div
                 key={item.title}
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.45, delay: 0.14 + idx * 0.07, ease: [0.16, 1, 0.3, 1] }}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                whileHover={{ y: -4, scale: 1.02 }}
+                transition={{ duration: 0.42, delay: idx * 0.08, ease: [0.16, 1, 0.3, 1] }}
                 className="glass-card p-4"
               >
                 <div className="mb-2.5 grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-indigo-500/20 to-violet-500/20 text-indigo-600 dark:text-indigo-300">
@@ -87,14 +89,15 @@ export default function PrivateGate({ config, onAuth, initialInvite }) {
           })}
         </div>
 
-        {/* Locked preview teaser strip */}
+        {/* Floating locked preview strip */}
         <motion.div
-          initial={{ opacity: 0, y: 18 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.55, delay: 0.34, ease: [0.16, 1, 0.3, 1] }}
-          className="relative hidden overflow-hidden rounded-2xl border border-rule/80 bg-white/60 p-4 backdrop-blur-md dark:border-white/[0.07] dark:bg-white/[0.02] sm:block"
+          initial={{ opacity: 0, y: 22 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.2 }}
+          transition={{ duration: 0.55, delay: 0.16, ease: [0.16, 1, 0.3, 1] }}
+          className="animate-float-slow relative hidden overflow-hidden rounded-2xl border border-rule/80 bg-white/60 p-4 backdrop-blur-md dark:border-white/[0.07] dark:bg-white/[0.02] sm:block"
         >
-          <div className="flex items-center justify-between gap-4 blur-[2.5px] select-none opacity-65">
+          <div className="flex select-none items-center justify-between gap-4 opacity-70 blur-[2.5px]">
             {[
               { tag: "CSE · Sem 3", title: "Digital Design Textbook", price: "₹300" },
               { tag: "ECE · Sem 2", title: "Arduino Uno Lab Kit", price: "Swap" },

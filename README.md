@@ -1,45 +1,56 @@
-# Campus Circle — Private College Marketplace
+# Campus Circle — Dedicated Private College Marketplace
 
-A dark-mode-first, invite-only campus marketplace designed exclusively for your college group. All listings, seller contacts, and price negotiations are protected behind private group authentication.
+A dark-mode-first, invite-only campus marketplace built to run as a **dedicated server for ONE college only** — no other colleges can join, sign in, or place listings on your instance.
 
-## 1. Configure your private college group
-Copy `.env.example` to `.env` in the repository root and customize:
+## 1. Create your own dedicated college server
+
+Copy `.env.example` to `.env` in the repository root and set your college's identity:
 
 ```env
 COLLEGE_NAME=Your College Name
+COLLEGE_ID=your-college-slug         # auto-derived from COLLEGE_NAME if empty
 PRIVATE_INVITE_CODE=YOUR-SECRET-CODE
-ALLOWED_EMAIL_DOMAINS=          # optional, e.g. mycollege.edu.in
+ALLOWED_EMAIL_DOMAINS=               # optional, e.g. mycollege.edu.in
 PRIVATE_MODE=true
 AUTH_SECRET=replace-with-a-long-random-secret
 ```
 
-- Leave `ALLOWED_EMAIL_DOMAINS` empty if classmates use Gmail — they still **must** enter `PRIVATE_INVITE_CODE` to join.
-- Set `ALLOWED_EMAIL_DOMAINS=mycollege.edu.in` to require **both** a verified college email domain and the invite code.
-- Once logged in as **Admin** (`aarav@gmail.com` / `campus1234` in local seed mode), click **Group Admin** in the header to edit the group name, copy/regenerate the invite code, share a one-click invite link (`?invite=CODE`), or remove members.
+Every account, session token, and listing is stamped and verified against your single `COLLEGE_ID`. Even uploaded photos are saved directly inside your own server's `data/uploads/` folder (served at `/api/media/files/<filename>`).
 
-## 2. Run locally (private PC only)
-```bash
-npm run dev
+### Option A — One-Click Windows Launcher (College Wi-Fi / Hotspot LAN)
+```powershell
+.\start-private-server.ps1
 ```
-- Binds strictly to `127.0.0.1` (not exposed on the network).
-- Frontend: `http://localhost:5173`
-- Private Core API: `http://localhost:8080`
-- Search Engine (FastAPI + optional C library): `http://localhost:8000`
+Builds the frontend if needed and serves both the website and private API from **one port** (`3000`) to classmates on the same Wi-Fi/hotspot.
 
-## 3. Run for your college Wi-Fi / Hotspot group only (LAN mode)
+### Option B — Manual Dedicated Server Commands
 ```bash
-npm run dev:lan
+npm run build        # build React app into frontend/dist
+npm start            # private PC only (http://localhost:3000)
+npm run start:lan    # college Wi-Fi / hotspot LAN (prints your LAN URL)
 ```
-Shares the app only with devices connected to the same college Wi-Fi or mobile hotspot, while still requiring the invite code to sign up.
 
-## 4. Deploy privately to Vercel + Supabase
-1. Create a project on [Supabase](https://supabase.com) and run `supabase/schema.sql` in the SQL Editor.
-2. Add these environment variables in Vercel Project Settings:
-   - `COLLEGE_NAME`
-   - `PRIVATE_INVITE_CODE`
-   - `ALLOWED_EMAIL_DOMAINS` (optional)
-   - `PRIVATE_MODE=true`
-   - `AUTH_SECRET`
-   - `SUPABASE_URL`
-   - `SUPABASE_SERVICE_ROLE_KEY`
-3. Deploy with `vercel --prod` from the repository root (`vercel.json` builds `frontend/dist` and exposes serverless `/api/*` endpoints).
+### Option C — Always-On Self-Hosted Server (VPS / Raspberry Pi / Railway / Fly.io)
+A [`Dockerfile`](./Dockerfile) is included with a persistent `/app/data` volume storing `college-db.json` and `uploads/`:
+```bash
+docker build -t my-college-market .
+docker run -d -p 3000:3000 \
+  -e COLLEGE_NAME="Your College" \
+  -e PRIVATE_INVITE_CODE="SECRET-2026" \
+  -e AUTH_SECRET="long-random-secret" \
+  -v $(pwd)/data:/app/data \
+  my-college-market
+```
+
+## 2. Development mode (hot reload)
+```bash
+npm run dev       # private localhost dev (Vite :5173 + Private Core API :8080)
+npm run dev:lan   # hot-reload dev on college Wi-Fi
+```
+
+## 3. Optional Vercel + Supabase cloud deploy
+1. Run `supabase/schema.sql` in Supabase SQL Editor.
+2. Set `COLLEGE_NAME`, `COLLEGE_ID`, `PRIVATE_INVITE_CODE`, `ALLOWED_EMAIL_DOMAINS`, `PRIVATE_MODE=true`, `AUTH_SECRET`, `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY`.
+3. Run `vercel login` then `vercel --prod`.
+
+Default demo admin (local seed only): `aarav@gmail.com` / `campus1234` (click **Server Admin** in the header to change the group name, rotate the invite code, share invite links, or remove members).

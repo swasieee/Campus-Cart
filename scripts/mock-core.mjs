@@ -1,6 +1,6 @@
 /**
- * Private local / college-LAN API server (port 8080) sharing the exact same
- * handlers as Vercel serverless functions in /api/*.
+ * Local dev API server (port 8080) sharing the exact same handlers as Vercel
+ * serverless functions in /api/* and standalone server.mjs.
  */
 import fs from "node:fs";
 import http from "node:http";
@@ -38,7 +38,7 @@ const PORT = Number(process.env.CORE_MOCK_PORT || 8080);
 const HOST = process.env.CORE_HOST || "127.0.0.1";
 
 const [
-  { sendJson, getGroupSettings },
+  { sendJson, serveUploadedFile, getGroupSettings },
   configMod,
   groupMod,
   loginMod,
@@ -86,6 +86,10 @@ function getLanIps() {
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
+  if (url.pathname.startsWith("/api/media/files/")) {
+    const filename = decodeURIComponent(url.pathname.slice("/api/media/files/".length));
+    return serveUploadedFile(filename, res, req);
+  }
   const handler = ROUTES[url.pathname];
   if (handler) return handler(req, res);
   return sendJson(res, 404, { message: "Not found" }, req);
@@ -95,9 +99,9 @@ server.listen(PORT, HOST, async () => {
   const settings = await getGroupSettings();
   const lan = HOST === "0.0.0.0";
   console.log(`\n┌──────────────────────────────────────────────────────────────┐`);
-  console.log(`│  Campus Circle — PRIVATE COLLEGE SERVER                      │`);
+  console.log(`│  ${settings.collegeName.padEnd(59)} │`);
   console.log(`├──────────────────────────────────────────────────────────────┤`);
-  console.log(`│  Group Name   : ${settings.collegeName.padEnd(44)} │`);
+  console.log(`│  College ID   : ${settings.collegeId.padEnd(44)} │`);
   console.log(`│  Private Mode : ${(settings.privateMode ? "ON (Members Only)" : "OFF").padEnd(44)} │`);
   console.log(`│  Invite Code  : ${settings.inviteCode.padEnd(44)} │`);
   console.log(`│  Local API    : ${`http://localhost:${PORT}`.padEnd(44)} │`);

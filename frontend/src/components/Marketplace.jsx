@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeftRight, Package, RotateCcw, Search, ShieldCheck, Sparkles, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, animate, motion, useScroll, useTransform } from "framer-motion";
+import { ArrowLeftRight, Lock, Package, RotateCcw, Search, Sparkles, X } from "lucide-react";
 import { deleteListing, getListings, rankTitles, updateListingStatus } from "../api.js";
 import { CATEGORIES, DEPARTMENTS, SEMESTERS } from "../lib/constants.js";
 import ListingCard from "./ListingCard.jsx";
@@ -13,6 +13,19 @@ const EMPTY_FILTERS = {
   maxPrice: "",
 };
 
+function AnimatedCounter({ value }) {
+  const [display, setDisplay] = useState(value);
+  useEffect(() => {
+    const controls = animate(display, value, {
+      duration: 0.45,
+      ease: [0.16, 1, 0.3, 1],
+      onUpdate: (latest) => setDisplay(Math.round(latest)),
+    });
+    return () => controls.stop();
+  }, [value]);
+  return <>{display}</>;
+}
+
 function matchesPriceRange(item, minPrice, maxPrice) {
   const itemLow = Number(item.priceMin ?? item.price ?? 0);
   const itemHigh = Number(item.priceMax ?? item.price ?? itemLow);
@@ -21,12 +34,20 @@ function matchesPriceRange(item, minPrice, maxPrice) {
   return true;
 }
 
-export default function Marketplace({ user, config, onOpenChat, onRequireAuth, onNotify }) {
+export default function Marketplace({ user, config, onOpenChat, onRequireAuth, onNotify, onPreviewImage }) {
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [query, setQuery] = useState("");
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  const heroRef = useRef(null);
+  const { scrollYProgress } = useScroll({
+    target: heroRef,
+    offset: ["start start", "end start"],
+  });
+  const heroY = useTransform(scrollYProgress, [0, 1], [0, -24]);
+  const heroOpacity = useTransform(scrollYProgress, [0, 0.9], [1, 0.4]);
 
   const setFilter = (k) => (e) => setFilters({ ...filters, [k]: e.target.value });
   const hasActiveFilters = query.trim() !== "" || Object.values(filters).some(Boolean);
@@ -110,67 +131,76 @@ export default function Marketplace({ user, config, onOpenChat, onRequireAuth, o
 
   return (
     <section className="mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-9">
-      {/* Premium compact hero header */}
+      {/* Parallax hero header */}
       <motion.div
-        initial={{ opacity: 0, y: 14 }}
+        ref={heroRef}
+        style={{ y: heroY, opacity: heroOpacity }}
+        initial={{ opacity: 0, y: 18 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+        transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
         className="mb-7 flex flex-col justify-between gap-5 lg:flex-row lg:items-end"
       >
         <div>
           <div className="mb-2.5 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-            <ShieldCheck size={12} />
-            <span>{config?.collegeName || "Campus Circle"} · Private Feed</span>
+            <Lock size={11} />
+            <span>{config?.collegeName || "Campus Circle"} · Single-College Server</span>
           </div>
           <h1 className="font-display text-3xl font-extrabold tracking-tight text-ink dark:text-white sm:text-4xl">
             Hey {firstName}, find what you need
           </h1>
           <p className="mt-1.5 text-sm text-slate2 dark:text-zinc-400">
-            Verified textbooks, handwritten notes, calculators, and lab kits shared inside your college group.
+            Isolated strictly for your college — no outside listings or other campuses can appear here.
           </p>
         </div>
 
-        {/* Stat pills */}
+        {/* Animated counter stat pills */}
         <div className="flex flex-wrap gap-2.5">
-          <div className="glass-card flex items-center gap-2.5 px-3.5 py-2.5">
+          <motion.div whileHover={{ y: -2 }} className="glass-card flex items-center gap-2.5 px-3.5 py-2.5">
             <span className="grid h-8 w-8 place-items-center rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">
               <Package size={15} />
             </span>
             <div>
-              <p className="font-mono text-sm font-bold text-ink dark:text-white">{stats.active}</p>
+              <p className="font-mono text-sm font-bold text-ink dark:text-white">
+                <AnimatedCounter value={stats.active} />
+              </p>
               <p className="text-[10px] uppercase tracking-wider text-slate2 dark:text-zinc-400">Available</p>
             </div>
-          </div>
-          <div className="glass-card flex items-center gap-2.5 px-3.5 py-2.5">
+          </motion.div>
+          <motion.div whileHover={{ y: -2 }} className="glass-card flex items-center gap-2.5 px-3.5 py-2.5">
             <span className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-300">
               <ArrowLeftRight size={15} />
             </span>
             <div>
-              <p className="font-mono text-sm font-bold text-ink dark:text-white">{stats.swaps}</p>
+              <p className="font-mono text-sm font-bold text-ink dark:text-white">
+                <AnimatedCounter value={stats.swaps} />
+              </p>
               <p className="text-[10px] uppercase tracking-wider text-slate2 dark:text-zinc-400">Swaps</p>
             </div>
-          </div>
+          </motion.div>
           {user && (
-            <div className="glass-card flex items-center gap-2.5 px-3.5 py-2.5">
+            <motion.div whileHover={{ y: -2 }} className="glass-card flex items-center gap-2.5 px-3.5 py-2.5">
               <span className="grid h-8 w-8 place-items-center rounded-lg bg-violet-500/15 text-violet-600 dark:text-violet-300">
                 <Sparkles size={15} />
               </span>
               <div>
-                <p className="font-mono text-sm font-bold text-ink dark:text-white">{stats.myBranch}</p>
+                <p className="font-mono text-sm font-bold text-ink dark:text-white">
+                  <AnimatedCounter value={stats.myBranch} />
+                </p>
                 <p className="text-[10px] uppercase tracking-wider text-slate2 dark:text-zinc-400">
                   {user.department}
                 </p>
               </div>
-            </div>
+            </motion.div>
           )}
         </div>
       </motion.div>
 
       {/* Glass filter panel */}
       <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.45, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+        initial={{ opacity: 0, y: 16 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.2 }}
+        transition={{ duration: 0.45, delay: 0.06, ease: [0.16, 1, 0.3, 1] }}
         className="glass-panel mb-7 space-y-3.5 p-4"
       >
         {/* Animated category pills */}
@@ -178,9 +208,10 @@ export default function Marketplace({ user, config, onOpenChat, onRequireAuth, o
           {["", ...CATEGORIES].map((cat) => {
             const active = filters.category === cat;
             return (
-              <button
+              <motion.button
                 key={cat || "all"}
                 type="button"
+                whileTap={{ scale: 0.94 }}
                 onClick={() => setFilters({ ...filters, category: cat })}
                 className={`relative shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                   active
@@ -196,7 +227,7 @@ export default function Marketplace({ user, config, onOpenChat, onRequireAuth, o
                   />
                 )}
                 {cat || "All items"}
-              </button>
+              </motion.button>
             );
           })}
         </div>
@@ -365,11 +396,31 @@ export default function Marketplace({ user, config, onOpenChat, onRequireAuth, o
                 onOpenChat={onOpenChat}
                 onToggleStatus={handleToggleStatus}
                 onDelete={handleDelete}
+                onPreviewImage={onPreviewImage}
               />
             ))}
           </AnimatePresence>
         </motion.div>
       )}
+
+      {/* Footer note reinforcing single-college isolation */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.5 }}
+        transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+        className="mt-12 flex flex-wrap items-center justify-center gap-2 text-center text-xs text-slate2 dark:text-zinc-500"
+      >
+        <Lock size={12} className="text-emerald-500/80" />
+        <span>
+          Dedicated instance for <strong className="text-ink dark:text-zinc-300">{config?.collegeName || "Campus Circle"}</strong>
+        </span>
+        {config?.collegeId && (
+          <span className="rounded bg-slate-200/70 px-1.5 py-0.5 font-mono text-[10px] dark:bg-white/[0.06]">
+            id:{config.collegeId}
+          </span>
+        )}
+      </motion.div>
     </section>
   );
 }

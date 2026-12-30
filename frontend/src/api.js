@@ -170,13 +170,13 @@ export async function deleteListing(id) {
   }
 }
 
-// ---- Media upload ----
+// ---- Media upload (unified relative URL storage via CORE server) ----
 export async function uploadImages(files) {
   return Promise.all(
     [...files].map(async (file) => {
       const dataUrl = await compressImageToDataUrl(file);
       try {
-        const res = await request(ENGINE, "/api/media/upload", {
+        const res = await request(CORE, "/api/media/upload", {
           method: "POST",
           body: { filename: file.name, contentType: "image/jpeg", dataUrl },
           auth: true,
@@ -190,12 +190,14 @@ export async function uploadImages(files) {
 }
 
 // ---- Search ranking ----
-export const rankTitles = (query, items) =>
-  request(ENGINE, "/api/search/rank", {
-    method: "POST",
-    body: { query, items: items.map((l) => ({ id: l.id, title: l.title })), min_score: 0.25 },
-    auth: true,
-  });
+export async function rankTitles(query, items) {
+  const payload = { query, items: items.map((l) => ({ id: l.id, title: l.title })), min_score: 0.25 };
+  try {
+    return await request(CORE, "/api/search/rank", { method: "POST", body: payload, auth: true });
+  } catch {
+    return request(ENGINE, "/api/search/rank", { method: "POST", body: payload, auth: true });
+  }
+}
 
 // ---- Chat & Negotiation ----
 export async function getMessages(listingId) {

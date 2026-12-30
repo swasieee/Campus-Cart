@@ -1,19 +1,28 @@
 /**
- * Client-side persistence + image compression + resilient fallback store so
- * private college group features work smoothly even offline.
+ * Client-side persistence + smart image compression + resilient fallback store
+ * so private single-college group features stay responsive even offline.
  */
 const KEYS = {
   users: "cc_users_v2",
-  listings: "cc_listings_v1",
+  listings: "cc_listings_v2",
   messages: "cc_messages_v1",
   settings: "cc_settings_v2",
 };
 
+const SEED_IMAGES = {
+  101: ["/images/digital-design-book.jpg"],
+  102: ["/images/dsa-notes.jpg"],
+  103: ["/images/arduino-kit.jpg"],
+  104: ["/images/casio-calculator.jpg"],
+};
+
 const SEED_SETTINGS = {
+  collegeId: "campus-circle",
   collegeName: "Campus Circle",
   inviteCode: "CAMPUS-2026",
   allowedDomains: [],
   privateMode: true,
+  strictCollegeLock: true,
   updatedAt: new Date().toISOString(),
 };
 
@@ -28,6 +37,7 @@ const SEED_USERS = [
     phone: "919876543210",
     role: "ADMIN",
     verified: true,
+    collegeId: "campus-circle",
     createdAt: new Date(Date.now() - 86400000 * 10).toISOString(),
   },
 ];
@@ -44,10 +54,11 @@ const SEED_LISTINGS = [
     category: "Books",
     semester: 3,
     department: "CSE",
-    imageUrls: [],
+    imageUrls: SEED_IMAGES[101],
     sellerName: "Aarav Sharma",
     sellerEmail: "aarav@gmail.com",
     sellerPhone: "919876543210",
+    collegeId: "campus-circle",
     status: "AVAILABLE",
     createdAt: new Date(Date.now() - 86400000 * 2).toISOString(),
   },
@@ -62,10 +73,11 @@ const SEED_LISTINGS = [
     category: "Notes",
     semester: 3,
     department: "IT",
-    imageUrls: [],
+    imageUrls: SEED_IMAGES[102],
     sellerName: "Diya Nair",
     sellerEmail: "diya.nair@gmail.com",
     sellerPhone: "919811223344",
+    collegeId: "campus-circle",
     status: "AVAILABLE",
     createdAt: new Date(Date.now() - 86400000).toISOString(),
   },
@@ -80,10 +92,11 @@ const SEED_LISTINGS = [
     category: "Lab Equipment",
     semester: 2,
     department: "ECE",
-    imageUrls: [],
+    imageUrls: SEED_IMAGES[103],
     sellerName: "Rohan Verma",
     sellerEmail: "rohan.verma@gmail.com",
     sellerPhone: "919822334455",
+    collegeId: "campus-circle",
     status: "AVAILABLE",
     createdAt: new Date(Date.now() - 43200000).toISOString(),
   },
@@ -98,10 +111,11 @@ const SEED_LISTINGS = [
     category: "Electronics",
     semester: 1,
     department: "ME",
-    imageUrls: [],
+    imageUrls: SEED_IMAGES[104],
     sellerName: "Meera Iyer",
     sellerEmail: "meera.iyer@gmail.com",
     sellerPhone: "919833445566",
+    collegeId: "campus-circle",
     status: "AVAILABLE",
     createdAt: new Date(Date.now() - 21600000).toISOString(),
   },
@@ -120,14 +134,26 @@ const SEED_MESSAGES = [
   },
 ];
 
+function backfillSeedImages(items) {
+  return items.map((item) => {
+    if ((!Array.isArray(item.imageUrls) || item.imageUrls.length === 0) && SEED_IMAGES[item.id]) {
+      return { ...item, imageUrls: SEED_IMAGES[item.id] };
+    }
+    return item;
+  });
+}
+
 function readValue(key, seed) {
   try {
     const raw = localStorage.getItem(key);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return key === KEYS.listings && Array.isArray(parsed) ? backfillSeedImages(parsed) : parsed;
+    }
   } catch {
     // ignore corrupted cache
   }
-  localStorage.setItem(key, JSON.stringify(seed));
+  writeValue(key, seed);
   return Array.isArray(seed) ? [...seed] : { ...seed };
 }
 
@@ -135,11 +161,11 @@ function writeValue(key, data) {
   try {
     localStorage.setItem(key, JSON.stringify(data));
   } catch {
-    // ignore quota errors
+    // ignore quota errors gracefully when caching large server data
   }
 }
 
-export function compressImageToDataUrl(file, maxDim = 960, quality = 0.78) {
+export function compressImageToDataUrl(file, maxDim = 840, quality = 0.74) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error("Could not read selected image."));
@@ -153,7 +179,15 @@ export function compressImageToDataUrl(file, maxDim = 960, quality = 0.78) {
         canvas.height = Math.max(1, Math.round(img.height * scale));
         const ctx = canvas.getContext("2d");
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL("image/jpeg", quality));
+
+        // Progressive compression to stay snappy and safely under serverless limits
+        let q = quality;
+        let result = canvas.toDataURL("image/jpeg", q);
+        while (result.length > 360 * 1024 && q > 0.42) {
+          q -= 0.08;
+          result = canvas.toDataURL("image/jpeg", q);
+        }
+        resolve(result);
       };
       img.src = reader.result;
     };
@@ -164,8 +198,10 @@ export function compressImageToDataUrl(file, maxDim = 960, quality = 0.78) {
 export function localGetConfig() {
   const settings = readValue(KEYS.settings, SEED_SETTINGS);
   return {
+    collegeId: settings.collegeId || "campus-circle",
     collegeName: settings.collegeName,
     privateMode: settings.privateMode,
+    strictCollegeLock: true,
     requiresInviteCode: true,
     allowedDomains: settings.allowedDomains || [],
     serverMode: "private-local",
@@ -206,6 +242,7 @@ export function localUpdateGroup(patch) {
             .filter(Boolean)
         : current.allowedDomains,
     privateMode: typeof patch.privateMode === "boolean" ? patch.privateMode : current.privateMode,
+    strictCollegeLock: true,
     updatedAt: new Date().toISOString(),
   };
   writeValue(KEYS.settings, next);
@@ -219,7 +256,7 @@ export function localRemoveMember(memberId) {
 }
 
 export function mergeServerListings(serverItems) {
-  const merged = [...serverItems].sort((a, b) => Number(b.id) - Number(a.id));
+  const merged = backfillSeedImages([...serverItems]).sort((a, b) => Number(b.id) - Number(a.id));
   writeValue(KEYS.listings, merged);
   return merged;
 }
@@ -298,6 +335,7 @@ export function localRegister(payload) {
     phone: String(payload.phone || "").replace(/\D/g, ""),
     role: users.length === 0 ? "ADMIN" : "MEMBER",
     verified: true,
+    collegeId: settings.collegeId,
     createdAt: new Date().toISOString(),
   };
   writeValue(KEYS.users, [...users, user]);

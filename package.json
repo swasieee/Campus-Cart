@@ -6,6 +6,8 @@
     "dev": "node scripts/dev.mjs",
     "dev:lan": "node scripts/dev.mjs --lan",
     "dev:real-core": "node scripts/dev.mjs --no-mock",
-    "build": "cd frontend && npm run build"
+    "build": "cd frontend && npm run build",
+    "start": "node server.mjs",
+    "start:lan": "node server.mjs --lan"
   }
 }
